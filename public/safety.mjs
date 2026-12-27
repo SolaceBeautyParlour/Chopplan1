@@ -7,6 +7,9 @@ const plain=new Set('rice beans yam plantain cassava gari maize maize_dough cass
 // Processed fish, dairy and grain products may contain additional allergens.
 for(const k of ['maize_dough','cassava_dough','gari','koobi','sardine','momoni','palm_nut','oil','palm_oil','oats','cassava_flour','yam_flour','egusi','milk'])plain.delete(k);
 const alias={'tomatoes':'tomato','onions':'onion','groundnut paste':'groundnut','peanuts':'groundnut','sardines':'sardine','maize dough':'maize_dough','cassava dough':'cassava_dough','palm nut concentrate':'palm_nut','tomato paste':'paste','vegetable oil':'oil','palm oil':'palm_oil','garden eggs':'garden_eggs','seasoning':'seasoning','pork':'pork','fish':'fish'};
+// Breakfast dishes never go into lunch or dinner.
+export const isBreakfast=r=>r[1]==='Breakfast';
+export const fits=(r,slot)=>slot==='Breakfast'||!isBreakfast(r);
 export function screen(recipe,prefs,names={}){
  const keys=Object.keys(recipe[4]||{}), reasons=[];
  if(!keys.length)return {ok:false,reasons:['Missing ingredients']};
