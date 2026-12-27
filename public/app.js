@@ -1,7 +1,7 @@
 import {screen,fits,isBreakfast,allergens as allergies} from './safety.mjs';
 import {dish,ingredient} from './images.mjs';
 const $=s=>document.querySelector(s), app=$('#app');
-const {base,names,R,retailQuotes={}}=await (await fetch('/data.json')).json();
+const {base,names,R,retailQuotes={},marketQuotes={}}=await (await fetch('/data.json')).json();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵'+Number(n||0).toFixed(2), label=k=>names[k]||k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const read=()=>{try{return JSON.parse(localStorage.getItem('cp5')||'{}')}catch{return {}}};
@@ -36,8 +36,8 @@ app.innerHTML=`<div class="hero"><img src="/img/dishes/jollof-and-chicken.webp" 
 function budgetBlock(s){let spent=s.list.filter(x=>x.bought).reduce((a,x)=>a+(x.actual??x.cost),0),used=s.budget?s.total/s.budget*100:100;return `<div class="stats"><div><small>Plan estimate</small><b>${money(s.total)}</b></div><div><small>Budget</small><b>${money(s.budget)}</b></div><div><small>Spent</small><b>${money(spent)}</b></div></div><div class="bar ${used>100?'over':''}"><i style="width:${Math.min(100,used)}%"></i></div><small>${Math.round(used)}% of budget planned · ${money(s.budget-spent)} left to spend</small>`}
 const titles=['Budget & household','Meals & cooking','Food preferences','Allergies','Shopping & pantry'];
 let draft=null;
-function setup(){let d=draft??=structuredClone(p());let content='';if(step===0)content=`<label>Weekly budget (GH₵)</label><input id="budget" type="number" min="1" value="${d.budget}"><label>People</label><input id="people" type="number" min="1" max="30" value="${d.people}"><label>Cooking sessions per week</label><input id="cooks" type="number" min="1" max="21" value="${d.cooks}">`;
-if(step===1)content=`<p>Select meal times to cover for all seven days.</p>${chips('slots',['Breakfast','Lunch','Dinner'],d.slots)}<label>Cooking level</label><select id="level">${opts(['Beginner','Intermediate','Pro'],d.level)}</select>`;
+function setup(){let d=draft??=structuredClone(p());let content='';if(step===0)content=`<label>Weekly budget (GH₵)</label><input id="budget" type="number" min="1" value="${d.budget}"><label>People</label><input id="people" type="number" min="1" max="30" value="${d.people}"><label>Target cooking sessions per week</label><input id="cooks" type="number" min="1" max="21" value="${d.cooks}">`;
+if(step===1)content=`<p>Select meal times for all seven days. The planner may add cooking sessions to keep each batch to at most two meals.</p>${chips('slots',['Breakfast','Lunch','Dinner'],d.slots)}<label>Cooking level</label><select id="level">${opts(['Beginner','Intermediate','Pro'],d.level)}</select>`;
 if(step===2)content=`<label>Dietary style</label><select id="diet">${opts(['Normal','Vegetarian','No Pork','Halal','Weight Loss','Bulk'],d.diet)}</select><p>Weight and bulk modes are general preferences, not medical nutrition plans. Halal requires verified meat and products.</p><label>Foods you dislike</label>${chips('dislikes',dislikes,d.dislikes)}<label>Other dislikes (comma separated)</label><input id="customDislike" value="${esc(d.customDislike)}">`;
 if(step===3)content=`<p>Select every allergy. Check all packaged ingredients and cross-contact yourself; this app cannot certify safety.</p>${chips('allergies',allergies,d.allergies)}<label>Other allergies (comma separated)</label><input id="custom" value="${esc(d.custom)}">`;
 if(step===4)content=`<label>Shopping location</label><select id="market">${opts(['Accra market','Makola','Madina','Kaneshie','Agbogbloshie','Melcom','Shoprite','Online'],d.market)}</select><p>Set your stock in Pantry before generating. Prices are editable estimates, not live quotes.</p>`;
@@ -46,21 +46,38 @@ function opts(a,v){return a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</op
 function chips(id,a,selected){return `<div class="chips" id="${id}">${a.map(x=>`<label class="chip"><input type="checkbox" value="${esc(x)}" ${selected.includes(x)?'checked':''}>${esc(x)}</label>`).join('')}</div>`}
 function capture(){let d=draft;for(let k of ['budget','people','cooks','level','diet','custom','customDislike','market'])if($('#'+k))d[k]=['budget','people','cooks'].includes(k)?Number($('#'+k).value):$('#'+k).value;for(let k of ['slots','dislikes','allergies'])if($('#'+k))d[k]=[...$('#'+k).querySelectorAll('input:checked')].map(x=>x.value)}
 function allowed(r){return screen(r,p(),names).ok}
-function quote(k,market=p().market){return market==='Online'?retailQuotes[k]:null}
+function quote(k,market=p().market){return market==='Online'?retailQuotes[k]:market==='Accra market'?marketQuotes[k]:null}
 function pack(k){let b=base[k],v=p().prices[p().market]?.[k],q=quote(k);return v??q?.price??b[2]}
 function packSize(k,market=p().market){return quote(k,market)?.quantity??base[k][3]}
 function calc(days){let need={};for(let d of days)for(let [k,q] of Object.entries(R[d.i][4]))need[k]=(need[k]||0)+q*p().people;let list=[];for(let [k,q] of Object.entries(need)){let b=base[k],net=Math.max(0,q-(p().pantry[k]||0)),packs=Math.ceil((net-1e-8)/packSize(k));if(packs>0)list.push({k,qty:net,packs,packSize:packSize(k),cost:Math.round(packs*pack(k)*100)/100,bought:false,actual:null})}return {list,total:list.reduce((s,x)=>s+x.cost,0)}}
-function generate(){if(p().custom.trim())throw Error('Custom allergies require manual ingredient verification. Use the listed allergy options or remove the custom entry only after verifying ingredients.');let candidates=R.map((r,i)=>({r,i})).filter(({r,i})=>!hidden[i]&&allowed(r)&&!['Drink','Snack'].includes(r[1]));if(!candidates.length)throw Error('No matching meals. Review your restrictions.');let slots=p().slots;if(!slots.length)throw Error('Select at least one meal time.');
-let mains=candidates.filter(({r})=>!isBreakfast(r)),mornings=candidates.filter(({r})=>isBreakfast(r));
-let days=[];for(let day=0;day<7;day++)for(let slot of slots)days.push({day,slot});
-// Breakfast and main meals are batched separately, so leftovers never cross between them.
-let groups=[[days.filter(d=>d.slot==='Breakfast'),mornings.length?mornings:mains],[days.filter(d=>d.slot!=='Breakfast'),mains]].filter(([g])=>g.length);
-if(groups.some(([,pool])=>!pool.length))throw Error('No matching lunch or dinner dishes. Review your restrictions.');
-let wanted=Math.max(4,p().cooks),morningSessions=Math.min(7,Math.max(2,Math.round(wanted/slots.length))),used={},sessions=0;
-for(let [group,pool] of groups){let n=groups.length===1?wanted:group[0].slot==='Breakfast'?morningSessions:Math.max(4,wanted-morningSessions);n=Math.min(group.length,n);let prev=-1,current;
-for(let t=0;t<group.length;t++){let part=Math.floor(t*n/group.length);if(part!==prev){prev=part;let done=days.filter(d=>d.i!==undefined);let least=Math.min(...pool.map(({i})=>used[i]||0));current=pool.filter(({i})=>(used[i]||0)===least).map(({i})=>({i,score:calc([...done,{i}]).total})).sort((a,b)=>a.score-b.score)[0].i;used[current]=(used[current]||0)+1;sessions++}group[t].i=current;group[t].batch=sessions-1}}
-// Each slot is one portion per person; batch reuse is explicit, not free food.
-let result=calc(days);if(result.total>p().budget){for(let pass=0;pass<sessions;pass++){let best=null;for(let batch of new Set(days.map(d=>d.batch))){let group=days.filter(d=>d.batch===batch),old=group[0].i;for(let {r,i} of candidates){if(i===old||isBreakfast(r)!==isBreakfast(R[old])||days.some(d=>d.batch!==batch&&d.i===i))continue;let trial=days.map(d=>d.batch===batch?{...d,i}:d),cost=calc(trial).total;if(cost<result.total&&(!best||cost<best.cost))best={trial,cost};}}if(!best)break;days=best.trial;result=calc(days);}}state.plan={days,...result,sessions,budget:p().budget,people:p().people,market:p().market,created:new Date().toISOString()};save();draft=null;day=0;go('Plan')}
+function generate(){
+if(p().custom.trim())throw Error('Custom allergies require manual ingredient verification. Use the listed allergy options or remove the custom entry only after verifying ingredients.');
+const candidates=R.map((r,i)=>({r,i})).filter(({r,i})=>!hidden[i]&&allowed(r)&&!['Drink','Snack'].includes(r[1]));
+const slots=p().slots;if(!slots.length)throw Error('Select at least one meal time.');
+const mains=candidates.filter(({r})=>!isBreakfast(r)), mornings=candidates.filter(({r})=>isBreakfast(r));
+const days=[];for(let day=0;day<7;day++)for(let slot of slots)days.push({day,slot});
+const groups=[{positions:days.map((d,i)=>d.slot==='Breakfast'?i:-1).filter(i=>i>=0),pool:mornings},{positions:days.map((d,i)=>d.slot!=='Breakfast'?i:-1).filter(i=>i>=0),pool:mains}].filter(g=>g.positions.length);
+if(groups.some(g=>!g.pool.length))throw Error('No matching meals for a selected meal time. Review your restrictions.');
+// Search multiple randomized schedules. Prefer variety, while respecting the cooking-session target and budget.
+const minimum=groups.map(g=>Math.ceil(g.positions.length/2));
+const wanted=Math.min(days.length,Math.max(minimum.reduce((a,b)=>a+b,0),p().cooks));
+let counts=minimum.slice(),remaining=wanted-counts.reduce((a,b)=>a+b,0);
+while(remaining>0){let choices=groups.map((g,j)=>({j,ratio:counts[j]/g.positions.length})).filter(x=>counts[x.j]<groups[x.j].positions.length).sort((a,b)=>a.ratio-b.ratio);if(!choices.length)break;counts[choices[0].j]++;remaining--;}
+const family=r=>{let n=r[0].toLowerCase();if(/waakye/.test(n))return 'waakye';if(/jollof/.test(n))return 'jollof';if(/fried rice|spiced rice/.test(n))return 'fried rice';if(/fufu/.test(n))return 'fufu';if(/banku|akple/.test(n))return 'banku';if(/kontomire|palava/.test(n))return 'greens';if(/sardine/.test(n))return 'sardines';if(/egg stew/.test(n))return 'egg stew';if(/beans|red red|gari fortor/.test(n))return 'beans';if(/soup/.test(n))return 'soup';if(/noodles|pasta|macaroni/.test(n))return 'pasta';return n.replace(/ with .*/, '').replace(/ & .*/, '');};
+let best=null;
+for(let attempt=0;attempt<100;attempt++){
+let out=days.map(d=>({...d})),batches=[],used=new Set(),families={},batch=0;
+for(let j=0;j<groups.length;j++){let g=groups[j],n=counts[j];for(let t=0;t<n;t++){
+let positions=g.positions.slice(Math.floor(t*g.positions.length/n),Math.floor((t+1)*g.positions.length/n));
+let options=g.pool.map(({r,i})=>{let f=family(r),previous=batches.filter(x=>x.slot===out[positions[0]].slot||x.slot!=='Breakfast'&&out[positions[0]].slot!=='Breakfast');let last=previous[previous.length-1];let penalty=(used.has(i)?10000:0)+(families[f]||0)*110+(last&&last.f===f?250:0);let trial=out.filter(d=>d.i!==undefined).concat(positions.map(k=>({...out[k],i})));let cost=calc(trial).total;return {i,f,cost,score:penalty+cost*.15+Math.random()*120};}).sort((a,b)=>a.score-b.score);
+let pick=options[0];for(let k of positions){out[k].i=pick.i;out[k].batch=batch;}batches.push({i:pick.i,f:pick.f,slot:out[positions[0]].slot});used.add(pick.i);families[pick.f]=(families[pick.f]||0)+1;batch++;
+}}
+let result=calc(out),duplicates=batches.length-used.size,similar=Object.values(families).reduce((a,n)=>a+n*(n-1)/2,0),adjacent=0;for(let i=1;i<out.length;i++)if(out[i].batch!==out[i-1].batch&&family(R[out[i].i])===family(R[out[i-1].i]))adjacent++;
+let score=duplicates*10000+similar*80+adjacent*120+Math.max(0,result.total-p().budget)*12+result.total*.1;
+if(!best||score<best.score)best={out,result,score,batch};
+}
+state.plan={days:best.out,...best.result,sessions:best.batch,budget:p().budget,people:p().people,market:p().market,created:new Date().toISOString()};save();draft=null;day=0;go('Plan');
+}
 function planValid(s){return !!s&&Array.isArray(s.days)&&s.days.every(d=>R[d.i]&&fits(R[d.i],d.slot)&&allowed(R[d.i]))}
 const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 let day=0;
@@ -108,7 +125,7 @@ function account(){let row=(t,a,ic,f='')=>`<button type="button" class="menu" da
 app.innerHTML=head('My account',user?esc(user.email):'Using ChopPlan on this device')+`<section>${row('Favourite recipes','favs','Heart',state.favs.length+' ')}${row('My meal plan','Plan','Plan')}${row('Shopping list','Shop','Shop')}${row('Pantry','Pantry','Pantry')}${row('Meal plan preferences','setup','Money')}</section>
 <section>${user?`<h2>Signed in</h2><p>${esc(user.email)}</p><div class="actions">${btn('Sign out','logout')}${btn('Delete account','delete','secondary')}</div>`:`<h2>Sign in to sync</h2><p>You can also keep using the app without an account.</p><label for="email">Email</label><input id="email" type="email" autocomplete="email"><label for="password">Password (10+ characters)</label><input id="password" type="password" autocomplete="current-password"><div class="actions">${btn('Sign in','login')}${btn('Register','register','secondary')}</div>${btn('Forgot password?','forgot','link')}`}<p id="notice" class="warn" hidden></p></section>
 <details><summary>Local retail prices</summary><p>Online has dated catalogue quotes for some items; other prices are unverified estimates. Prices are not live. Enter the price for the whole displayed pack. Overrides apply to the selected market and next plan. Transport and delivery are extra.</p><label for="priceMarket">Market</label><select id="priceMarket">${opts(['Accra market','Makola','Madina','Kaneshie','Agbogbloshie','Melcom','Shoprite','Online'],p().market)}</select><div id="priceRows"></div>${btn('Save prices','savePrices','wide')}</details>`;priceRows();$('#priceMarket').onchange=priceRows}
-function priceRows(){let m=$('#priceMarket').value;$('#priceRows').innerHTML=Object.entries(base).map(([k,b])=>`<label>${esc(label(k))} · ${packSize(k,m)} ${esc(b[1])}</label><input type="number" min="0" step=".01" data-price="${k}" value="${p().prices[m]?.[k]??quote(k,m)?.price??b[2]}" aria-label="Price of ${esc(label(k))}"><small>${quote(k,m)?`Catalogue: <a href="${esc(quote(k,m).url)}" target="_blank" rel="noopener noreferrer">${esc(quote(k,m).description)}</a> · checked ${esc(quote(k,m).checked)}`:"Unverified estimate"}</small>`).join('')}
+function priceRows(){let m=$('#priceMarket').value;$('#priceRows').innerHTML=Object.entries(base).map(([k,b])=>`<label>${esc(label(k))} · ${packSize(k,m)} ${esc(b[1])}</label><input type="number" min="0" step=".01" data-price="${k}" value="${p().prices[m]?.[k]??quote(k,m)?.price??b[2]}" aria-label="Price of ${esc(label(k))}"><small>${quote(k,m)?`${m==='Accra market'?'Market survey':'Catalogue'}: <a href="${esc(quote(k,m).url)}" target="_blank" rel="noopener noreferrer">${esc(quote(k,m).description)}</a> · checked ${esc(quote(k,m).checked)}`:"Unverified estimate"}</small>`).join('')}
 let pending=false;
 document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page)return go(b.dataset.page);if(b.dataset.day)return (day=+b.dataset.day,planView());if(b.dataset.filter){filter=b.dataset.filter;return recipes()}if(b.dataset.fav){let name=R[+b.dataset.fav][0];state.favs=state.favs.includes(name)?state.favs.filter(x=>x!==name):[...state.favs,name];save();let on=state.favs.includes(name);for(let h of document.querySelectorAll(`[data-fav="${b.dataset.fav}"]`)){h.classList.toggle('on',on);h.setAttribute('aria-pressed',on)}if(page==='Recipes'&&filter==='Favourites')drawRecipes();return}if(b.dataset.tab){let d=b.closest('dialog');d.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));d.querySelectorAll('[data-panel]').forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);return}let a=b.dataset.act;if(!a)return;try{
 if(a==='start'||a==='startLogin'){localStorage.setItem('cp-welcome','1');if(a==='startLogin')return go('Account');a='setup'}
