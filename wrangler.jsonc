@@ -1,0 +1,7 @@
+{
+  "name": "chopplan-ghana",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "chopplan-ghana", "database_id": "5fe3e6e3-5e94-4d79-bb0c-0936fffc9d80", "migrations_dir": "migrations" }]
+}

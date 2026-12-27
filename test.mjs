@@ -1,0 +1,24 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const {base,R}=JSON.parse(readFileSync(new URL('./public/data.json',import.meta.url)));
+test('recipe library has at least 100 entries and all ingredients have packs',()=>{assert.ok(R.length>=100);for(let r of R){assert.ok(r[0]&&r[5]);for(let [k,q] of Object.entries(r[4])){assert.ok(base[k],r[0]+': '+k);assert.ok(q>0);assert.ok(base[k][3]>0)}}});
+test('pack prices and units are valid',()=>{for(let [k,b] of Object.entries(base)){assert.ok(Number.isFinite(b[2])&&b[2]>=0,k);assert.ok(b[1]&&b[3]>0,k)}});
+import {screen,allergens} from './public/safety.mjs';
+const recipe=(...keys)=>['test','Meal','',10,Object.fromEntries(keys.map(k=>[k,1])),'cook'];
+test('allergy screening rejects direct allergens and unknown compounds',()=>{
+ assert.equal(screen(recipe('groundnut'),{allergies:['Peanuts']}).ok,false);
+ assert.equal(screen(recipe('eggs'),{allergies:['Eggs']}).ok,false);
+ assert.equal(screen(recipe('rice','onion'),{allergies:['Peanuts']}).ok,true);
+ for(const a of allergens)assert.equal(screen(recipe('seasoning'),{allergies:[a]}).ok,false,a);
+ assert.equal(screen(recipe('rice'),{allergies:[],custom:'mustard'}).ok,false);
+ assert.equal(screen(recipe('rice'),{allergies:['unknown']}).ok,false);
+});
+test('diet and dislike exclusions',()=>{
+ assert.equal(screen(recipe('chicken'),{diet:'Vegetarian'}).ok,false);
+ assert.equal(screen(recipe('pork'),{diet:'No Pork'}).ok,false);
+ assert.equal(screen(recipe('tomato'),{dislikes:['Tomatoes']}).ok,false);
+});
+const {retailQuotes}=JSON.parse(readFileSync(new URL('./public/data.json',import.meta.url)));
+test('retail quotes have compatible units, source and full pack prices',()=>{
+ for(const [k,q] of Object.entries(retailQuotes)){assert.ok(base[k]);assert.equal(q.unit,base[k][1]);assert.ok(q.quantity>0&&q.price>0);assert.match(q.url,/^https:\/\//);assert.ok(q.checked&&q.description);}
+ assert.equal(retailQuotes.eggs.quantity,30);assert.equal(retailQuotes.eggs.price,75);
+});
