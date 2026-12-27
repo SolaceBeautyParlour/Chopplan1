@@ -22,3 +22,8 @@ test('retail quotes have compatible units, source and full pack prices',()=>{
  for(const [k,q] of Object.entries(retailQuotes)){assert.ok(base[k]);assert.equal(q.unit,base[k][1]);assert.ok(q.quantity>0&&q.price>0);assert.match(q.url,/^https:\/\//);assert.ok(q.checked&&q.description);}
  assert.equal(retailQuotes.eggs.quantity,30);assert.equal(retailQuotes.eggs.price,75);
 });
+import {existsSync} from 'node:fs';
+import {dish,ingredient} from './public/images.mjs';
+test('every recipe has an image file and every ingredient thumbnail exists',()=>{assert.equal(dish.length,R.length);for(let [f] of dish)assert.ok(existsSync(new URL('./public/img/dishes/'+f,import.meta.url)),f);for(let k of ingredient)assert.ok(existsSync(new URL('./public/img/ing/'+k+'.webp',import.meta.url)),k)});
+import {fits} from './public/safety.mjs';
+test('breakfast dishes never fit lunch or dinner',()=>{for(let r of R.filter(r=>r[1]==='Breakfast')){assert.equal(fits(r,'Lunch'),false,r[0]);assert.equal(fits(r,'Dinner'),false,r[0]);assert.equal(fits(r,'Breakfast'),true)}});

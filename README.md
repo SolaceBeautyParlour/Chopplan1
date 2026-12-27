@@ -19,3 +19,8 @@ For local development: `npm install`, `npx wrangler d1 migrations apply chopplan
 - Rate limiting uses D1 per IP and route; expired rate-limit rows and sessions should be periodically cleaned up. Configure monitoring, retention, backups and abuse protection before public launch.
 - Prices are estimates except dated catalogue quotes; allergy screening is not a safety guarantee. Check ingredients and cross-contact.
 - Review RELEASE-GATES.md before launch. Local tests do not establish production readiness or free-tier capacity. Cloudflare and Resend limits and charges depend on account settings.
+
+## V11 interface and images
+- Photos live in `public/img/`; `public/images.mjs` assigns one to each recipe by its position in `data.json`. If you add or reorder recipes, update it too (`npm test` checks the count and files).
+- Second value per entry: 1 = photo shows the dish; 0 = similar dish or illustration (the app labels these). Replace them with real photos of your own when you have them.
+- Food photos were upscaled from roughly 356px originals. Ingredient thumbnails were cropped from the dish photos and design mockups.
