@@ -1,6 +1,6 @@
 # ChopPlan Ghana V10 — Cloudflare edition
 
-This version serves the existing mobile web app and API from one Cloudflare Worker, with D1 for accounts, sessions, profiles and password reset tokens. All 171 recipe entries and existing frontend features are retained. No public deployment has been made.
+This version serves the existing mobile web app and API from one Cloudflare Worker, with D1 for accounts, sessions, profiles and password reset tokens. The library now contains 178 recipe entries, including quick spaghetti, instant-noodle and ramen-style meals. The live app is deployed at https://chopplan-ghana.chopplan-ghana.workers.dev.
 
 ## Deploy
 1. Install Node.js 22.13+ and run `npm install` in this folder.
