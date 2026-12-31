@@ -6,7 +6,7 @@ This version serves the existing mobile web app and API from one Cloudflare Work
 1. Install Node.js 22.13+ and run `npm install` in this folder.
 2. Run `npx wrangler login` and authorize your Cloudflare account.
 3. Run `npx wrangler d1 create chopplan-ghana`. Copy the database ID into `wrangler.jsonc` in place of `REPLACE_WITH_D1_DATABASE_ID`.
-4. Run `npm run db:migrate` to create the remote tables.
+4. Run `npm run db:migrate` to create the remote tables. Skip this for the existing `chopplan-ghana` database: its tables were created without migration history, so the command would fail.
 5. For password reset, verify a sending domain with Resend, then run `npx wrangler secret put RESEND_API_KEY` and `npx wrangler secret put MAIL_FROM` (e.g. ChopPlan <no-reply@your-verified-domain>). Never commit secrets. Without these, reset requests do not send email.
 6. Run `npm run deploy`. Wrangler prints the public HTTPS URL. Test registration, login, sync, logout, password reset and mobile planning on that URL.
 

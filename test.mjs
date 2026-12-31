@@ -32,3 +32,10 @@ test('cooking oils block only the allergies they can carry',()=>{
  for(const a of ['Fish','Eggs','Milk']){assert.equal(screen(recipe('rice','oil','palm_oil'),{allergies:[a]}).ok,true,a)}
  assert.equal(screen(recipe('palm_oil'),{allergies:['Peanuts']}).ok,true);
 });
+test('allergens named only in the steps still block a recipe',()=>{
+ const r=(text)=>['test','Meal','',10,{rice:1},text];
+ assert.equal(screen(r('Add 1 tbsp crumbled momoni.'),{allergies:['Fish']}).ok,false);
+ assert.equal(screen(r('Pour in 500 ml stock.'),{allergies:['Celery']}).ok,false);
+ assert.equal(screen(r('Serve with shito, eggs or stew.'),{allergies:['Eggs']}).ok,false);
+ assert.equal(screen(r('Boil the garden eggs, then cut into 2 cm cubes.'),{allergies:['Eggs','Celery']}).ok,true);
+});
