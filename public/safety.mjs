@@ -4,6 +4,8 @@ const direct={peanuts:['groundnut'], 'tree nuts':[],fish:['fish','tilapia','koob
 // Only these plain ingredients have a known composition in the recipe model.
 // Everything else is treated as unknown, not as allergen-free.
 const plain=new Set('rice beans yam plantain cassava gari maize maize_dough cassava_dough tomato onion pepper kontomire garden_eggs okro groundnut palm_oil oil chicken goat tilapia koobi sardine eggs gizzard palm_nut momoni cocoyam millet sugar ginger garlic cabbage carrot milk banana fish beef pork egusi hibiscus coconut oats lime ayoyo cassava_flour yam_flour potato lettuce cucumber waakye_leaves'.split(' '));
+// Cooking oils: only the allergens an oil can plausibly carry block it. Every other allergy passes (still check the label).
+const oilRisk={oil:['peanuts','tree nuts','soy','sesame','mustard','lupin'],palm_oil:[]};
 // Processed fish, dairy and grain products may contain additional allergens.
 for(const k of ['maize_dough','cassava_dough','gari','koobi','sardine','momoni','palm_nut','oil','palm_oil','oats','cassava_flour','yam_flour','egusi','milk'])plain.delete(k);
 const alias={'tomatoes':'tomato','onions':'onion','groundnut paste':'groundnut','peanuts':'groundnut','sardines':'sardine','maize dough':'maize_dough','cassava dough':'cassava_dough','palm nut concentrate':'palm_nut','tomato paste':'paste','vegetable oil':'oil','palm oil':'palm_oil','garden eggs':'garden_eggs','seasoning':'seasoning','pork':'pork','fish':'fish'};
@@ -15,7 +17,7 @@ export function screen(recipe,prefs,names={}){
  if(!keys.length)return {ok:false,reasons:['Missing ingredients']};
  const selected=(prefs.allergies||[]).map(x=>String(x).toLowerCase().trim());
  if(String(prefs.custom||'').trim())reasons.push('Custom allergy requires manual review');
- for(const a of selected){if(!(a in direct)){reasons.push('Unknown allergy: '+a);continue;}for(const k of keys){if(direct[a].includes(k))reasons.push(a+': '+k);else if(!plain.has(k))reasons.push('Unverified ingredient: '+k);}}
+ for(const a of selected){if(!(a in direct)){reasons.push('Unknown allergy: '+a);continue;}for(const k of keys){if(direct[a].includes(k))reasons.push(a+': '+k);else if(!plain.has(k)&&!(k in oilRisk&&!oilRisk[k].includes(a)))reasons.push('Unverified ingredient: '+k);}}
  const dislikes=[...(prefs.dislikes||[]),...String(prefs.customDislike||'').split(',')].map(x=>String(x).trim().toLowerCase()).filter(Boolean);
  for(const w of dislikes){let k=alias[w]||w.replaceAll(' ','_');if(keys.some(x=>x===k||String(names[x]||'').toLowerCase()===w))reasons.push('Disliked ingredient: '+w);}
  const animal=['fish','tilapia','koobi','momoni','sardine','shito','chicken','goat','gizzard','beef','pork'];

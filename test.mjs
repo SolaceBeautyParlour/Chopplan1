@@ -27,3 +27,8 @@ import {dish,ingredient} from './public/images.mjs';
 test('every recipe has an image file and every ingredient thumbnail exists',()=>{assert.equal(dish.length,R.length);for(let [f] of dish)assert.ok(existsSync(new URL('./public/img/dishes/'+f,import.meta.url)),f);for(let k of ingredient)assert.ok(existsSync(new URL('./public/img/ing/'+k+'.webp',import.meta.url)),k)});
 import {fits} from './public/safety.mjs';
 test('breakfast dishes never fit lunch or dinner',()=>{for(let r of R.filter(r=>r[1]==='Breakfast')){assert.equal(fits(r,'Lunch'),false,r[0]);assert.equal(fits(r,'Dinner'),false,r[0]);assert.equal(fits(r,'Breakfast'),true)}});
+test('cooking oils block only the allergies they can carry',()=>{
+ for(const a of ['Peanuts','Soy','Sesame'])assert.equal(screen(recipe('oil'),{allergies:[a]}).ok,false,a);
+ for(const a of ['Fish','Eggs','Milk']){assert.equal(screen(recipe('rice','oil','palm_oil'),{allergies:[a]}).ok,true,a)}
+ assert.equal(screen(recipe('palm_oil'),{allergies:['Peanuts']}).ok,true);
+});

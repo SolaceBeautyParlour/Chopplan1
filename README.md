@@ -16,7 +16,7 @@ For local development: `npm install`, `npx wrangler d1 migrations apply chopplan
 - No existing SQLite user data is automatically imported. This is a fresh D1 database. Do not delete the old database; a separate migration is needed if it contains real accounts.
 - V9 SQLite password hashes use scrypt; V10 uses versioned PBKDF2. Existing users cannot sign in without a migration/reset plan. Do not import hashes as-is.
 - Password reset requires a verified Resend sender and real delivery testing. Registration does not verify email ownership.
-- Rate limiting uses D1 per IP and route; expired rate-limit rows and sessions should be periodically cleaned up. Configure monitoring, retention, backups and abuse protection before public launch.
+- Rate limiting uses D1 per IP and route, plus per account on login; expired rate-limit rows and sessions should be periodically cleaned up. Configure monitoring, retention, backups and abuse protection before public launch.
 - Prices are estimates except dated catalogue quotes; allergy screening is not a safety guarantee. Check ingredients and cross-contact.
 - Review RELEASE-GATES.md before launch. Local tests do not establish production readiness or free-tier capacity. Cloudflare and Resend limits and charges depend on account settings.
 
