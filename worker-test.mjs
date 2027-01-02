@@ -18,9 +18,13 @@ assert.equal((await call('/api/me','GET',undefined,login.cookie)).body.user.emai
 assert.equal((await call('/api/profile','PUT',{prefs:{budget:123}},login.cookie)).status,200);
 assert.equal((await call('/api/me','GET',undefined,reg.cookie)).body.user.profile.prefs.budget,123);
 assert.equal((await call('/api/profile','PUT',{prefs:{}},null)).status,401);
+assert.equal((await call('/api/profile','PUT',{prefs:{budget:1}},reg.cookie)).status,409);
+assert.equal((await call('/api/profile','PUT',{prefs:{budget:456},rev:1},reg.cookie)).body.rev,2);
 assert.equal((await call('/api/logout','POST',{},login.cookie)).status,200);
 assert.equal((await call('/api/me','GET',undefined,login.cookie)).body.user,null);
 assert.equal((await call('/api/forgot','POST',{email:credentials.email})).status,200);
 assert.equal((await call('/api/account','DELETE',{},reg.cookie)).status,200);
 assert.equal((await call('/api/me','GET',undefined,reg.cookie)).body.user,null);
+let last;for(let i=0;i<11;i++)last=await call('/api/login','POST',{email:'other@example.com',password:'wrong-password'});
+assert.equal(last.status,429);
 console.log('Worker integration smoke tests passed (local SQLite D1 adapter).');
